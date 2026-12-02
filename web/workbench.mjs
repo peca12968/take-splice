@@ -1,8 +1,8 @@
-import { spliceWaves, waveHeader } from "./wave.mjs";
+import { reviewJoin, spliceWaves, waveHeader } from "./wave.mjs";
 
 const $ = id => document.getElementById(id);
 const form = document.querySelector("form");
-const active = { files: new Map(), urls: [], revision: 0, planLoad: 0 };
+const active = { files: new Map(), urls: [], revision: 0, planLoad: 0, joinLoad: 0 };
 const pretty = new Intl.NumberFormat("zh-TW");
 const synthFormat = { channels: 2, sample_rate: 48000, bits: 16, frame_bytes: 4 };
 
@@ -19,6 +19,9 @@ function audioSample(leftPeriod, rightPeriod) {
 
 function reset(message) {
   active.revision++;
+  active.output = undefined;
+  clearJoin();
+  $("join-review").open = false;
   $("player").removeAttribute("src");
   $("player").load();
   $("wave").removeAttribute("href");
@@ -52,6 +55,45 @@ function loadSample() {
   showSources();
 }
 
+function clearJoin() {
+  active.joinLoad++;
+  if (active.joinUrl) URL.revokeObjectURL(active.joinUrl);
+  active.joinUrl = undefined;
+  $("join-player").removeAttribute("src");
+  $("join-player").load();
+  $("join-wave").removeAttribute("href");
+  $("join-result").hidden = true;
+  $("join-status").textContent = "";
+}
+
+async function showJoin() {
+  if (!active.output || !$("join-review").open) return;
+  clearJoin();
+  const token = active.joinLoad;
+  $("join-status").textContent = "正在讀取接點…";
+  const index = Number($("join").value);
+  try {
+    const { wave, report } = active.output;
+    const { start, end, boundary, channels, excerpt } = await reviewJoin(wave, report, index);
+    if (token !== active.joinLoad) return;
+    $("join-status").textContent = "成品接點第 " + pretty.format(boundary) + " 幀 · 試聽 " +
+      pretty.format(start) + " 至 " + pretty.format(end) + " 幀（不含尾端）";
+    $("join-samples").replaceChildren(...channels.map((values, channel) => {
+      const label = channels.length === 1 ? "單聲道" : channel === 0 ? "左聲道" : "右聲道";
+      const item = document.createElement("li");
+      item.textContent = label + " · " + pretty.format(values.before) + " → " + pretty.format(values.after) +
+        " · 差值 " + pretty.format(values.difference);
+      return item;
+    }));
+    active.joinUrl = URL.createObjectURL(excerpt);
+    $("join-player").src = $("join-wave").href = active.joinUrl;
+    $("join-wave").download = "take-splice-join-" + boundary + ".wav";
+    $("join-result").hidden = false;
+  } catch (error) {
+    if (token === active.joinLoad) $("join-status").textContent = "無法讀取接點。" + error.message;
+  }
+}
+
 function output(wave, report) {
   active.urls = [URL.createObjectURL(wave),
     URL.createObjectURL(new Blob([JSON.stringify(report, null, 2) + "\n"], { type: "application/json" }))];
@@ -65,6 +107,10 @@ function output(wave, report) {
     item.textContent = clip.source + " · 來源 " + clip.start + "–" + clip.end + " · 輸出起始幀 " + clip.output_start;
     return item;
   }));
+  active.output = { wave, report };
+  $("join").replaceChildren(...report.clips.slice(1).map((clip, index) =>
+    new Option(pretty.format(clip.output_start) + " 幀 · " + report.clips[index].source + " → " + clip.source, index + 1)));
+  $("join-review").hidden = report.clips.length < 2;
   $("result").hidden = false;
   $("status").textContent = "已產生 WAV";
 }
@@ -99,6 +145,11 @@ $("plan").addEventListener("input", () => {
   reset("剪輯清單已更新。");
 });
 $("fade").addEventListener("input", () => reset("淡化值已更新。"));
+$("join").addEventListener("change", showJoin);
+$("join-review").addEventListener("toggle", () => {
+  if ($("join-review").open) showJoin();
+  else clearJoin();
+});
 $("sample").addEventListener("click", loadSample);
 form.addEventListener("submit", async event => {
   event.preventDefault();

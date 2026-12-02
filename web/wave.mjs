@@ -65,6 +65,11 @@ const integer = value => /^\d+$/.test(value) && Number.isSafeInteger(Number(valu
 const sameFormat = (a, b) => a.channels === b.channels && a.sample_rate === b.sample_rate && a.bits === b.bits;
 const pad = new Uint8Array(1);
 
+function pcmSample(view, at, width) {
+  return width === 2 ? view.getInt16(at, littleEndian)
+    : view.getUint16(at, littleEndian) | (view.getInt8(at + 2) << 16);
+}
+
 function applyFade(view, format, position, length, fade, inEdge, outEdge) {
   const width = format.bits / 8;
   const bytes = new Uint8Array(view.buffer);
@@ -73,7 +78,7 @@ function applyFade(view, format, position, length, fade, inEdge, outEdge) {
     if (distance >= fade) continue;
     for (let channel = 0; channel < format.channels; channel++) {
       const n = at + channel * width;
-      const sample = width === 2 ? view.getInt16(n, littleEndian) : bytes[n] | (bytes[n + 1] << 8) | ((bytes[n + 2] << 24) >> 8);
+      const sample = pcmSample(view, n, width);
       // Long fade windows can exceed safe integer multiplication for 24-bit PCM.
       const scaled = fade <= 1_000_000 ? Math.trunc(sample * distance / fade) : Number(BigInt(sample) * BigInt(distance) / BigInt(fade));
       bytes[n] = scaled;
@@ -139,4 +144,39 @@ export async function spliceWaves(sources, tsv, fade = 0) {
   }
   if (frames * format.frame_bytes % 2) parts.push(pad);
   return { wave: new Blob(parts, { type: "audio/wav" }), report: { format, frames, clips } };
+}
+
+
+export async function reviewJoin(wave, report, index) {
+  if (!Number.isInteger(index) || index < 1 || index >= report.clips.length) {
+    throw new Error("找不到這個接點。");
+  }
+  const { format, frames, offset } = await inspectWave(wave);
+  const before = report.clips[index - 1], after = report.clips[index];
+  const boundary = after.output_start;
+  const beforeStart = before.output_start;
+  const afterEnd = boundary + after.end - after.start;
+  if (!sameFormat(format, report.format) || report.frames !== frames ||
+      ![beforeStart, boundary, afterEnd].every(Number.isSafeInteger) ||
+      beforeStart < 0 || beforeStart + before.end - before.start !== boundary ||
+      beforeStart >= boundary || afterEnd <= boundary || afterEnd > frames) {
+    throw new Error("接點座標與輸出 WAV 不符。");
+  }
+  const bytesAt = frame => offset + frame * format.frame_bytes;
+  const edge = await read(wave, bytesAt(boundary - 1), 2 * format.frame_bytes);
+  const width = format.bits / 8;
+  const channels = Array.from({ length: format.channels }, (_, channel) => {
+    const position = channel * width;
+    const previous = pcmSample(edge, position, width);
+    const next = pcmSample(edge, format.frame_bytes + position, width);
+    return { before: previous, after: next, difference: next - previous };
+  });
+
+  const radius = Math.max(1, Math.floor(format.sample_rate / 4));
+  const start = Math.max(beforeStart, boundary - radius);
+  const end = Math.min(afterEnd, boundary + radius);
+  const pcm = wave.slice(bytesAt(start), bytesAt(end));
+  const parts = [waveHeader(format, end - start), pcm];
+  if (pcm.size % 2) parts.push(pad);
+  return { boundary, start, end, channels, excerpt: new Blob(parts, { type: "audio/wav" }) };
 }

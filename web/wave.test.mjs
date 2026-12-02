@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { inspectWave, spliceWaves, waveHeader } from "./wave.mjs";
+import { inspectWave, reviewJoin, spliceWaves, waveHeader } from "./wave.mjs";
 
 const tool = fileURLToPath(new URL("../src/bin/Release/net10.0/take-splice.dll", import.meta.url));
 const header = "source\tstart_frame\tend_frame";
@@ -59,6 +59,21 @@ test("browser matches the C# CLI in all PCM formats and fade cases", async t => 
         assert.deepEqual(result.report, JSON.parse(cli.stdout));
         assert.deepEqual(Buffer.from(await result.wave.arrayBuffer()), await readFile(target));
         assert.equal((await inspectWave(result.wave)).frames, 9);
+        const seam = await reviewJoin(result.wave, result.report, 1);
+        const wav = Buffer.from(await result.wave.arrayBuffer());
+        const decoded = await inspectWave(result.wave);
+        const width = format.bits / 8;
+        const at = (frame, channel) => wav.readIntLE(decoded.offset + frame * format.frame_bytes + channel * width, width);
+        assert.deepEqual([seam.start, seam.boundary, seam.end], [0, 3, 6]);
+        assert.deepEqual(seam.channels, Array.from({ length: channels }, (_, channel) => {
+          const before = at(2, channel);
+          const after = at(3, channel);
+          return { before, after, difference: after - before };
+        }));
+        const cut = await inspectWave(seam.excerpt);
+        assert.equal(cut.frames, 6);
+        assert.deepEqual(Buffer.from(await seam.excerpt.arrayBuffer()).subarray(cut.offset),
+          wav.subarray(decoded.offset, decoded.offset + 6 * format.frame_bytes));
       }
     }
   }
@@ -72,4 +87,26 @@ test("invalid WAV and plans produce no output", async () => {
   await assert.rejects(spliceWaves(sources, header + "\nmissing.wav\t0\t1"), /找不到/);
   await assert.rejects(spliceWaves(sources, header + "\nbad.wav\t0\t1"), /RIFF/);
   await assert.rejects(spliceWaves(sources, header + "\na.wav\t0\t1", -1), /淡化幀數/);
+});
+
+test("join review clips at adjacent boundaries and pads odd PCM24 byte counts", async () => {
+  const format = { channels: 1, bits: 24, sample_rate: 8, frame_bytes: 3 };
+  const wave = values => {
+    const pcm = Buffer.alloc(values.length * 3);
+    values.forEach((value, index) => pcm.writeIntLE(value, index * 3, 3));
+    return new Blob([waveHeader(format, values.length), pcm, Buffer.alloc(pcm.length % 2)]);
+  };
+  const files = new Map([["a.wav", wave([-8388608, -257, 7])], ["b.wav", wave([8388607])]]);
+  const plan = header + "\na.wav\t0\t3\nb.wav\t0\t1\na.wav\t1\t3";
+  const result = await spliceWaves(files, plan);
+  const first = await reviewJoin(result.wave, result.report, 1);
+  assert.deepEqual([first.start, first.boundary, first.end], [1, 3, 4]);
+  assert.deepEqual(first.channels, [{ before: 7, after: 8388607, difference: 8388600 }]);
+  assert.deepEqual(await first.excerpt.arrayBuffer(), await wave([-257, 7, 8388607]).arrayBuffer());
+  const second = await reviewJoin(result.wave, result.report, 2);
+  assert.deepEqual([second.start, second.boundary, second.end], [3, 4, 6]);
+  assert.deepEqual(second.channels, [{ before: 8388607, after: -257, difference: -8388864 }]);
+  assert.deepEqual(await second.excerpt.arrayBuffer(), await wave([8388607, -257, 7]).arrayBuffer());
+  await assert.rejects(reviewJoin(result.wave, result.report, 0), /接點/);
+  await assert.rejects(reviewJoin(result.wave, { ...result.report, frames: 10 }, 1), /座標/);
 });

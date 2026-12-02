@@ -45,6 +45,17 @@
             <a id="wave" download="take-splice.wav">下載 WAV</a>
             <a id="report" download="take-splice-report.json">下載報表 JSON</a>
           </div>
+          <details id="join-review" hidden>
+            <summary>核對剪輯接點</summary>
+            <label for="join">選擇接點</label>
+            <select id="join"></select>
+            <p id="join-status" role="status"></p>
+            <div id="join-result" hidden>
+              <ul id="join-samples" aria-label="接點取樣值"></ul>
+              <audio id="join-player" controls preload="metadata" aria-label="接點前後試聽"></audio>
+              <div class="actions"><a id="join-wave">下載接點 WAV</a></div>
+            </div>
+          </details>
         </div>
       </section>
     </div>

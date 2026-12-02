@@ -30,3 +30,9 @@ ol { padding-left: 1.4rem; overflow-wrap: anywhere; }
 li { border-bottom: 1px solid #385462; padding: .35rem 0; }
 #error { color: #ffb8a9; overflow-wrap: anywhere; }
 @media (max-width: 46rem) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+
+#join-review { margin-top: 1rem; border-top: 1px solid #476375; padding-top: .6rem; }
+#join-review summary { cursor: pointer; font-weight: 650; }
+#join { width: 100%; min-height: 2.7rem; background: #122332; color: inherit; border: 1px solid #608295; border-radius: .35rem; padding: .35rem; }
+#join-status { font-size: .9rem; color: #b5ced9; overflow-wrap: anywhere; }
+#join-samples { padding-inline-start: 1.25rem; }
