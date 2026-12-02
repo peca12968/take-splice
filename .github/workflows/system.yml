@@ -22,6 +22,10 @@ jobs:
         python-version: '3.13'
     - run: dotnet build src -c Release
     - run: python -m unittest -v
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - run: node --test web/wave.test.mjs
     - run: python demo.py
   cue-conform-captions:
     runs-on: ${{ matrix.os }}

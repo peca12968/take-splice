@@ -220,13 +220,19 @@ def load_tracks(path):
     return tracks
 
 
+def publish_staged(staging, output):
+    if os.name == "nt":
+        os.rename(staging, output)
+    else:
+        os.link(staging, output)
+
 def publish(path, text):
     temp = None
     try:
         with NamedTemporaryFile(dir=path.parent, delete=False) as file:
             temp = Path(file.name)
             file.write(text.encode("utf-8"))
-        os.link(temp, path)
+        publish_staged(temp, path)
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)

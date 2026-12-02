@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Take Splice｜WAV 剪輯台</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./workbench.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>WAV 剪輯台</h1>
+      <p>依取樣幀拼接音訊，可加入短淡化並下載成品。檔案在此瀏覽器內處理。</p>
+    </header>
+    <div class="workspace">
+      <form class="panel" aria-labelledby="input-title">
+        <h2 id="input-title">剪輯輸入</h2>
+        <label for="files">來源 WAV（可複選）</label>
+        <input id="files" type="file" accept=".wav,audio/wav,audio/x-wav" multiple>
+        <p class="hint" id="sources"></p>
+        <label for="plan-file">載入 TSV 清單</label>
+        <input id="plan-file" type="file" accept=".tsv,text/tab-separated-values,text/plain">
+        <label for="plan">剪輯清單 TSV</label>
+        <textarea id="plan" rows="6" required spellcheck="false" aria-describedby="plan-hint"></textarea>
+        <p class="hint" id="plan-hint">使用選取的檔名。起始幀計入，結束幀不計入。所有來源需採相同的 PCM 格式。</p>
+        <label for="fade">接點淡化（幀）</label>
+        <input id="fade" type="number" min="0" max="4294967295" step="1" value="0" required>
+        <div class="actions">
+          <button id="sample" type="button">載入合成音範例</button>
+          <button class="primary" type="submit">產生 WAV</button>
+        </div>
+      </form>
+      <section class="panel" aria-labelledby="output-title">
+        <h2 id="output-title">輸出</h2>
+        <p id="status" role="status">等待產檔</p>
+        <p id="error" role="alert" hidden></p>
+        <div id="result" hidden>
+          <p id="format"></p>
+          <audio id="player" controls preload="metadata"></audio>
+          <h3>片段順序</h3>
+          <ol id="clips"></ol>
+          <div class="actions">
+            <a id="wave" download="take-splice.wav">下載 WAV</a>
+            <a id="report" download="take-splice-report.json">下載報表 JSON</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

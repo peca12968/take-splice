@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 from shutil import copyfileobj
@@ -11,7 +10,7 @@ from tempfile import TemporaryDirectory
 import wave
 from zipfile import BadZipFile, ZIP_STORED, ZipFile, ZipInfo
 
-from conform import ceil_div, conform, load_tracks, parse_track, unique_keys
+from conform import ceil_div, conform, load_tracks, parse_track, publish_staged, unique_keys
 
 
 EDITOR = Path(__file__).resolve().parents[2] / "src/bin/Release/net10.0/take-splice.dll"
@@ -76,7 +75,7 @@ def publish_package(wav_path, caption_text, audio, output):
                     "files": assets}
         archive.writestr(archive_entry(MANIFEST, 0), json_bytes(manifest))
     result = verify(package)
-    os.link(package, output)
+    publish_staged(package, output)
     return result
 
 

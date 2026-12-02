@@ -4,6 +4,14 @@
 
 剪輯清單要把第一段錄音的後半段接上另一段錄音，再重播第一段的一小節。Take Splice 用 C# 依序從來源 WAV 複製指定範圍的 PCM 資料，產生新 WAV，以及每一段在輸出檔的起始幀。立體聲的一幀包含同一時刻的左右聲道，兩個聲道一起剪接。
 
+## 瀏覽器 WAV 剪輯台
+
+[開啟私人網頁 Demo](https://peca-app-demos.peca12968.chatgpt.site/take-splice/)。可選取自己的 WAV、載入或編輯 TSV、設定接點淡化，並試聽及下載 WAV 和逐段報表。剪輯在瀏覽器中完成。TSV 的來源欄填選取的檔名，支援空白。同名來源可先改名。需從資料夾路徑讀取時，可使用 CLI。
+
+網頁支援 16／24 位元的單聲道或立體聲整數 PCM，包含有其他 RIFF 區塊及奇數長度補齊的檔案。先讀檔案區塊資訊並核對全部區間，再以 Blob 拼接。未淡化的幀沿用來源切片，淡化範圍以固定大小緩衝區處理。
+
+建置 C# 版本後可執行 node --test web/wave.test.mjs。測試比對四種 PCM 組合、重疊淡化及大淡化值在 CLI 和瀏覽器的 WAV 位元組和 JSON 報表。
+
 ## 產生可播放的示範
 
 需要 .NET 10 SDK 與 Python 3.12 或 3.13。在專案根目錄執行，最後一行會建立新的 `listen` 目錄，內含兩份合成音、剪輯清單與可播放的 `edit.wav`。省略目錄參數會改在暫存目錄內完成驗證。
@@ -51,7 +59,7 @@ python modules/cue-conform/deliver.py build listen/edit.tsv modules/cue-conform/
 python modules/cue-conform/deliver.py verify delivery.zip
 ```
 
-`manifest.json` 記下 WAV 的取樣率、聲道、位元深度與總幀數，以及字幕句數和最晚結束毫秒。驗收會核對兩個檔案的位元組數與 SHA-256，直接從 ZIP 讀取 PCM 和 WebVTT，並檢查字幕結束時間是否落在音訊向上取整的毫秒邊界內。ZIP 內使用固定檔名，匯出驗證成功後才發布成品。同名匯出發生競爭時只會成功一次。
+`manifest.json` 記下 WAV 的取樣率、聲道、位元深度與總幀數，以及字幕句數和最晚結束毫秒。驗收會核對兩個檔案的位元組數與 SHA-256，直接從 ZIP 讀取 PCM 和 WebVTT，並檢查字幕結束時間是否落在音訊向上取整的毫秒邊界內。ZIP 內使用固定檔名，匯出驗證成功後才發布成品。同名匯出發生競爭時只會成功一次。 Windows 的字幕及 ZIP 成品使用同一磁碟的重新命名發布，支援 exFAT 並保留同名檔案。
 
 收件者可從發送方另取 `build` 回傳的 ZIP `sha256`，將 64 位十六進位字串傳給 `verify --sha256`，核對收到的完整版本。範例將兩次出現的「高音」改為「旁白」，ZIP 仍可開啟，但驗收會指出字幕的 SHA-256 不符。[CLI](modules/cue-conform/deliver.py) · [範例驗收資料](examples/delivery-demo.json) · [端對端測試](test_delivery.py)
 
