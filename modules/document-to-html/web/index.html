@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF 轉 HTML · Document to HTML</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./workbench.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="https://peca-github-demo.peca12968.chatgpt.site/">返回作品集</a>
+      <h1>PDF 轉 HTML</h1>
+      <p>選擇要轉換的頁面，下載一份可離線開啟、列印和搜尋文字的 HTML。</p>
+    </header>
+    <section class="controls" aria-labelledby="input-title">
+      <h2 id="input-title">文件與輸出</h2>
+      <form id="form">
+        <fieldset id="fields" disabled>
+          <div class="files">
+            <label>選擇 PDF <input id="file" type="file" accept=".pdf,application/pdf"></label>
+            <button id="example" type="button" class="secondary">使用四頁範例</button>
+          </div>
+          <p id="source" class="hint">來源為四頁合成範例。選取的檔案和密碼只在此頁使用。</p>
+          <div class="options">
+            <label>指定頁碼 <input id="pages" maxlength="240" placeholder="例如 2,4-6" aria-describedby="page-hint"></label>
+            <label>影像解析度
+              <select id="dpi"><option>96</option><option selected>144</option><option>192</option></select>
+            </label>
+            <label>PDF 密碼（選填） <input id="password" type="password" autocomplete="off"></label>
+          </div>
+          <p id="page-hint" class="hint">留空代表全部頁面。每次最多輸出 20 頁，PDF 上限 20 MiB。</p>
+          <button id="convert">轉換 PDF</button>
+        </fieldset>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+    <section aria-labelledby="output-title">
+      <div class="output-head">
+        <h2 id="output-title">轉換預覽</h2>
+        <div class="view-controls">
+          <label for="view">預覽頁碼</label>
+          <select id="view" disabled></select>
+          <button id="download" type="button" disabled>下載 HTML</button>
+        </div>
+      </div>
+      <p id="notes" class="hint">預覽會保留原本頁碼。</p>
+      <section id="search" class="search" aria-labelledby="search-title" hidden>
+        <h3 id="search-title">搜尋已轉換的頁面</h3>
+        <form id="search-form">
+          <label>搜尋文字 <input id="query" maxlength="120" required autocomplete="off"></label>
+          <button>搜尋</button>
+        </form>
+        <p id="search-status" role="status"></p>
+        <button id="add-matches" class="secondary" type="button" hidden>加入命中頁</button>
+        <ol id="matches" aria-label="文字搜尋結果"></ol>
+      </section>
+      <section id="excerpt" class="search" aria-labelledby="excerpt-title" hidden>
+        <h3 id="excerpt-title">擷取已轉換頁面</h3>
+        <fieldset>
+          <legend>勾選要下載的原始頁碼</legend>
+          <div id="excerpt-pages"></div>
+        </fieldset>
+        <p id="excerpt-status" role="status"></p>
+        <div class="view-controls">
+          <button id="download-excerpt" type="button" disabled>下載擷取 HTML</button>
+          <button id="clear-excerpt" type="button" class="secondary" disabled>清除勾選</button>
+        </div>
+      </section>
+      <iframe id="preview" title="轉換後的 PDF 頁面預覽" sandbox hidden></iframe>
+    </section>
+    <footer><a href="https://github.com/peca12968/document-to-html">原始碼與桌面工具</a></footer>
+  </main>
+</body>
+</html>
