@@ -108,6 +108,10 @@ async function appendClip(parts, take, clip, fade, fadeIn, fadeOut) {
   await appendEdge(edgeOut, length);
 }
 
+function waveFromPcm(header, size, parts) {
+  return new Blob([header, ...parts, ...(size % 2 ? [pad] : [])], { type:"audio/wav" });
+}
+
 export async function spliceWaves(sources, tsv, fade = 0) {
   if (!Number.isInteger(fade) || fade < 0 || fade > frameLimit) throw new Error("淡化幀數須為有效的非負整數。");
   const lines = tsv.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
@@ -138,14 +142,44 @@ export async function spliceWaves(sources, tsv, fade = 0) {
     frames += end - start;
   }
 
-  const parts = [waveHeader(format, frames)];
+  const header = waveHeader(format, frames);
+  const parts = [];
   for (const [index, clip] of clips.entries()) {
     await appendClip(parts, takes.get(clip.source), clip, fade, index > 0, index < clips.length - 1);
   }
-  if (frames * format.frame_bytes % 2) parts.push(pad);
-  return { wave: new Blob(parts, { type: "audio/wav" }), report: { format, frames, clips } };
+  const wave = waveFromPcm(header, frames * format.frame_bytes, parts), report = { format, frames, clips };
+
+  async function compareJoin(index) {
+    const current = await reviewJoin(wave, report, index);
+    if (!fade) return { ...current, hardCut:null };
+    const { start, end, boundary } = current;
+    const before = clips[index - 1], after = clips[index];
+    const slice = (clip, first, last) => {
+      const { source, offset } = takes.get(clip.source);
+      return source.slice(offset + first * format.frame_bytes, offset + last * format.frame_bytes);
+    };
+    const left = slice(before, before.end - (boundary - start), before.end);
+    const right = slice(after, after.start, after.start + end - boundary);
+    const edge = new Blob([left.slice(-format.frame_bytes), right.slice(0, format.frame_bytes)]);
+    const channels = await readJoinSamples(edge, 0, format);
+    const excerpt = waveFromPcm(waveHeader(format, end - start), left.size + right.size, [left, right]);
+    return { ...current, hardCut:{ channels, excerpt } };
+  }
+
+  return { wave, report, compareJoin };
 }
 
+
+async function readJoinSamples(wave, offset, format) {
+  const edge = await read(wave, offset, 2 * format.frame_bytes);
+  const width = format.bits / 8;
+  return Array.from({ length: format.channels }, (_, channel) => {
+    const position = channel * width;
+    const before = pcmSample(edge, position, width);
+    const after = pcmSample(edge, format.frame_bytes + position, width);
+    return { before, after, difference: after - before };
+  });
+}
 
 export async function reviewJoin(wave, report, index) {
   if (!Number.isInteger(index) || index < 1 || index >= report.clips.length) {
@@ -163,20 +197,11 @@ export async function reviewJoin(wave, report, index) {
     throw new Error("接點座標與輸出 WAV 不符。");
   }
   const bytesAt = frame => offset + frame * format.frame_bytes;
-  const edge = await read(wave, bytesAt(boundary - 1), 2 * format.frame_bytes);
-  const width = format.bits / 8;
-  const channels = Array.from({ length: format.channels }, (_, channel) => {
-    const position = channel * width;
-    const previous = pcmSample(edge, position, width);
-    const next = pcmSample(edge, format.frame_bytes + position, width);
-    return { before: previous, after: next, difference: next - previous };
-  });
+  const channels = await readJoinSamples(wave, bytesAt(boundary - 1), format);
 
   const radius = Math.max(1, Math.floor(format.sample_rate / 4));
   const start = Math.max(beforeStart, boundary - radius);
   const end = Math.min(afterEnd, boundary + radius);
   const pcm = wave.slice(bytesAt(start), bytesAt(end));
-  const parts = [waveHeader(format, end - start), pcm];
-  if (pcm.size % 2) parts.push(pad);
-  return { boundary, start, end, channels, excerpt: new Blob(parts, { type: "audio/wav" }) };
+  return { boundary, start, end, channels, excerpt: waveFromPcm(waveHeader(format, end - start), pcm.size, [pcm]) };
 }

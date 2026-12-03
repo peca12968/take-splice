@@ -51,9 +51,16 @@
             <select id="join"></select>
             <p id="join-status" role="status"></p>
             <div id="join-result" hidden>
+              <h3>成品接點</h3>
               <ul id="join-samples" aria-label="接點取樣值"></ul>
               <audio id="join-player" controls preload="metadata" aria-label="接點前後試聽"></audio>
               <div class="actions"><a id="join-wave">下載接點 WAV</a></div>
+              <section id="hard-join" aria-labelledby="hard-title" hidden>
+                <h3 id="hard-title">同範圍硬剪參考</h3>
+                <ul id="hard-samples" aria-label="硬剪接點取樣值"></ul>
+                <audio id="hard-player" controls preload="metadata" aria-label="硬剪接點試聽"></audio>
+                <div class="actions"><a id="hard-wave">下載硬剪參考 WAV</a></div>
+              </section>
             </div>
           </details>
         </div>

@@ -35,4 +35,5 @@ li { border-bottom: 1px solid #385462; padding: .35rem 0; }
 #join-review summary { cursor: pointer; font-weight: 650; }
 #join { width: 100%; min-height: 2.7rem; background: #122332; color: inherit; border: 1px solid #608295; border-radius: .35rem; padding: .35rem; }
 #join-status { font-size: .9rem; color: #b5ced9; overflow-wrap: anywhere; }
-#join-samples { padding-inline-start: 1.25rem; }
+#join-samples, #hard-samples { padding-inline-start: 1.25rem; }
+#hard-join { border-top: 1px solid #476375; margin-top: 1rem; }
